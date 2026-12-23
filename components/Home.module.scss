@@ -1,0 +1,76 @@
+@use "../styles/mixins" as *;
+@use "../styles/tokens" as *;
+
+.hero {
+  max-width: 42rem;
+  padding-block: 1.5rem 3rem;
+
+  h1 {
+    font-size: clamp(2.25rem, 1.5rem + 4vw, 3.75rem);
+    font-weight: 800;
+    line-height: 1.05;
+  }
+
+  p {
+    margin-block: 1rem 1.5rem;
+    color: $muted;
+    font-size: 1.125rem;
+  }
+}
+
+.publicList {
+  @include columns(2, 3, 0.75rem);
+
+  li {
+    @include card(1rem);
+  }
+}
+
+.toolName {
+  font-weight: 600;
+}
+
+.status {
+  margin-bottom: 1rem;
+  color: $pine;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.grid {
+  @include columns(2, 3);
+}
+
+.tool {
+  @include card;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+.description {
+  margin-block: 0.75rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.lender {
+  margin-block: auto 1rem;
+  padding-top: 0.5rem;
+}

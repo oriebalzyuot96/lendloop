@@ -1,0 +1,491 @@
+{
+  "id": "lendloopOverdue1",
+  "name": "LendLoop: overdue reminders",
+  "active": false,
+  "nodes": [
+    {
+      "id": "every-day-at-09-00-utc",
+      "name": "Every day at 09:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lendloop-address",
+      "name": "LendLoop address",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "base-url",
+              "name": "baseUrl",
+              "type": "string",
+              "value": "http://host.docker.internal:3211"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare-list-request",
+      "name": "Prepare list request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const path = '/n8n/overdue-loans';\nconst body = JSON.stringify({});\nconst timestamp = String(Date.now());\n// LendLoop checks an HMAC of exactly this text, so the path, the time and the\n// body can't be changed on the way.\nreturn [{\n  json: { path, body, timestamp, signedText: timestamp + '.' + path + '.' + body },\n}];"
+      }
+    },
+    {
+      "id": "sign-list-request",
+      "name": "Sign list request",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [660, 0],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.signedText }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "n8nToLendloop001",
+          "name": "n8n to LendLoop secret"
+        }
+      }
+    },
+    {
+      "id": "get-overdue-loans",
+      "name": "Get overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('LendLoop address').first().json.baseUrl + $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "one-per-reminder",
+      "name": "One per reminder",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [1100, 0],
+      "parameters": {
+        "fieldToSplitOut": "reminders",
+        "options": {}
+      }
+    },
+    {
+      "id": "for-each-reminder",
+      "name": "For each reminder",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1320, 0],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "write-reminder",
+      "name": "Write reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 180],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { reminderKey, to, toolName, dueDate, daysOverdue } = $input.first().json;\nconst days = daysOverdue === 1 ? '1 day' : daysOverdue + ' days';\nreturn [{\n  json: {\n    reminderKey,\n    to,\n    subject: 'Please return the tool you borrowed',\n    text: '\"' + toolName + '\" was due back on ' + dueDate + ', ' + days\n      + ' ago. Please return it, and ask the lender to mark it returned in LendLoop.',\n  },\n}];"
+      }
+    },
+    {
+      "id": "send-email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1760, 180],
+      "parameters": {
+        "fromEmail": "LendLoop <hello@lendloop.example>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop mail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "mark-as-sent",
+      "name": "Mark as sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1980, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { status: 'sent' } }];"
+      }
+    },
+    {
+      "id": "mark-as-failed",
+      "name": "Mark as failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1980, 360],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { status: 'failed' } }];"
+      }
+    },
+    {
+      "id": "prepare-status-report",
+      "name": "Prepare status report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 180],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { reminderKey } = $('Write reminder').first().json;\nconst { status } = $input.first().json;\nconst path = '/n8n/reminder-status';\nconst body = JSON.stringify({ reminderKey, status });\nconst timestamp = String(Date.now());\n// LendLoop checks an HMAC of exactly this text, so the path, the time and the\n// body can't be changed on the way.\nreturn [{\n  json: { status, path, body, timestamp, signedText: timestamp + '.' + path + '.' + body },\n}];"
+      }
+    },
+    {
+      "id": "sign-status-report",
+      "name": "Sign status report",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [2420, 180],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.signedText }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "n8nToLendloop001",
+          "name": "n8n to LendLoop secret"
+        }
+      }
+    },
+    {
+      "id": "save-status-in-lendloop",
+      "name": "Save status in LendLoop",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2640, 180],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('LendLoop address').first().json.baseUrl + $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "return-status",
+      "name": "Return status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2860, 180],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { status: $('Prepare status report').first().json.status } }];"
+      }
+    },
+    {
+      "id": "count-failures",
+      "name": "Count failures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, -180],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const failed = $input.all().filter((item) => item.json.status === 'failed').length;\nreturn failed ? [{ json: { failed } }] : [];"
+      }
+    },
+    {
+      "id": "report-failed-run",
+      "name": "Report failed run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [1760, -180],
+      "parameters": {
+        "errorMessage": "={{ $json.failed }} reminder(s) could not be sent"
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 09:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "LendLoop address",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LendLoop address": {
+      "main": [
+        [
+          {
+            "node": "Prepare list request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare list request": {
+      "main": [
+        [
+          {
+            "node": "Sign list request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign list request": {
+      "main": [
+        [
+          {
+            "node": "Get overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get overdue loans": {
+      "main": [
+        [
+          {
+            "node": "One per reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One per reminder": {
+      "main": [
+        [
+          {
+            "node": "For each reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "For each reminder": {
+      "main": [
+        [
+          {
+            "node": "Count failures",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write reminder": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Mark as sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as sent": {
+      "main": [
+        [
+          {
+            "node": "Prepare status report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as failed": {
+      "main": [
+        [
+          {
+            "node": "Prepare status report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare status report": {
+      "main": [
+        [
+          {
+            "node": "Sign status report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign status report": {
+      "main": [
+        [
+          {
+            "node": "Save status in LendLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save status in LendLoop": {
+      "main": [
+        [
+          {
+            "node": "Return status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return status": {
+      "main": [
+        [
+          {
+            "node": "For each reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count failures": {
+      "main": [
+        [
+          {
+            "node": "Report failed run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "errorWorkflow": "lendloopErrors01"
+  },
+  "pinData": {}
+}

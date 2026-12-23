@@ -1,0 +1,26 @@
+// Design tokens. Every other stylesheet pulls colors and sizes from here.
+$paper: #edf1ee;
+$card: #fff;
+$ink: #14241c;
+$muted: #52635a;
+$line: #cbd5ce;
+$pine: #1d5c42;
+$pine-dark: #12412e;
+$mint: #d8eadf;
+$rust: #b13a16;
+$blush: #fbe4db;
+$sun: #fdeebd;
+$sun-ink: #6b4a00;
+
+$radius-s: 0.375rem;
+$radius-m: 0.5rem;
+$radius-l: 0.75rem;
+$radius-xl: 1rem;
+
+$page-width: 64rem;
+$tap-target: 2.75rem;
+
+$breakpoints: (
+  tablet: 40rem,
+  desktop: 64rem,
+);

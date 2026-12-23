@@ -1,0 +1,191 @@
+@use "../styles/mixins" as *;
+@use "../styles/tokens" as *;
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $tap-target;
+  padding-inline: 1rem;
+  border: 1px solid transparent;
+  border-radius: $radius-m;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.primary {
+  background: $pine;
+  color: #fff;
+
+  &:hover {
+    background: $pine-dark;
+  }
+}
+
+.secondary,
+.danger {
+  border-color: $line;
+  background: $card;
+}
+
+.secondary {
+  color: $ink;
+
+  &:hover {
+    border-color: $pine;
+  }
+}
+
+.danger {
+  color: $rust;
+
+  &:hover {
+    border-color: $rust;
+  }
+}
+
+.badge {
+  display: inline-block;
+  flex: none;
+  padding: 0.125rem 0.5rem;
+  border-radius: $radius-s;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.neutral {
+  background: $paper;
+  color: $muted;
+}
+
+.good {
+  background: $mint;
+  color: $pine-dark;
+}
+
+.wait {
+  background: $sun;
+  color: $sun-ink;
+}
+
+.bad {
+  background: $blush;
+  color: $rust;
+}
+
+.empty {
+  padding: 2.5rem 1.25rem;
+  border: 1px dashed $line;
+  border-radius: $radius-l;
+  color: $muted;
+  text-align: center;
+}
+
+.loading {
+  padding-block: 2.5rem;
+  color: $muted;
+  text-align: center;
+}
+
+.error {
+  color: $rust;
+  font-weight: 500;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: $radius-xl;
+  background: $card;
+  color: $ink;
+
+  &::backdrop {
+    background: rgb($ink, 0.55);
+  }
+}
+
+.dialogTitle {
+  margin-bottom: 1rem;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.formRow {
+  @include columns(2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: $tap-target;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid $muted;
+  border-radius: $radius-m;
+  background: $card;
+  font-weight: 400;
+}
+
+.muted {
+  color: $muted;
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.row {
+  @include card;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.rowMain {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin-bottom: 0.75rem;
+}

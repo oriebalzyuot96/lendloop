@@ -1,0 +1,154 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: report failures",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a-workflow-failed",
+      "name": "A workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "lendloop-address",
+      "name": "LendLoop address",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "base-url",
+              "name": "baseUrl",
+              "type": "string",
+              "value": "http://host.docker.internal:3211"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "prepare-failure-report",
+      "name": "Prepare failure report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { execution, workflow } = $('A workflow failed').first().json;\nconst failure = {\n  executionId: String(execution?.id ?? 'did not start'),\n  workflowName: String(workflow?.name ?? 'unknown'),\n  // Names only. Error messages can contain a member's email address.\n  failedNode: String(execution?.lastNodeExecuted ?? 'trigger'),\n};\nconst path = '/n8n/workflow-failure';\nconst body = JSON.stringify(failure);\nconst timestamp = String(Date.now());\n// LendLoop checks an HMAC of exactly this text, so the path, the time and the\n// body can't be changed on the way.\nreturn [{\n  json: { ...failure, path, body, timestamp, signedText: timestamp + '.' + path + '.' + body },\n}];"
+      }
+    },
+    {
+      "id": "sign-failure-report",
+      "name": "Sign failure report",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [660, 0],
+      "parameters": {
+        "action": "hmac",
+        "binaryData": false,
+        "type": "SHA256",
+        "value": "={{ $json.signedText }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "n8nToLendloop001",
+          "name": "n8n to LendLoop secret"
+        }
+      }
+    },
+    {
+      "id": "show-failure-in-lendloop",
+      "name": "Show failure in LendLoop",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('LendLoop address').first().json.baseUrl + $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "A workflow failed": {
+      "main": [
+        [
+          {
+            "node": "LendLoop address",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LendLoop address": {
+      "main": [
+        [
+          {
+            "node": "Prepare failure report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare failure report": {
+      "main": [
+        [
+          {
+            "node": "Sign failure report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign failure report": {
+      "main": [
+        [
+          {
+            "node": "Show failure in LendLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {}
+}

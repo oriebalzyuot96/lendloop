@@ -1,0 +1,6 @@
+@use "../styles/mixins" as *;
+
+.main {
+  @include page-width;
+  padding-block: 2rem 5rem;
+}

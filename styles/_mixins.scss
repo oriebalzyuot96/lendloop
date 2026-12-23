@@ -1,0 +1,39 @@
+@use "sass:map";
+@use "tokens" as *;
+
+@mixin from($name) {
+  @media (min-width: map.get($breakpoints, $name)) {
+    @content;
+  }
+}
+
+/// Centers content at the page width, with side padding.
+@mixin page-width {
+  max-width: $page-width;
+  margin-inline: auto;
+  padding-inline: 1rem;
+
+  @include from(tablet) {
+    padding-inline: 1.5rem;
+  }
+}
+
+@mixin card($padding: 1.25rem) {
+  padding: $padding;
+  border-radius: $radius-l;
+  background: $card;
+}
+
+/// One column on phones, then as many equal columns as asked for.
+@mixin columns($tablet, $desktop: $tablet, $gap: 1rem) {
+  display: grid;
+  gap: $gap;
+
+  @include from(tablet) {
+    grid-template-columns: repeat($tablet, minmax(0, 1fr));
+  }
+
+  @include from(desktop) {
+    grid-template-columns: repeat($desktop, minmax(0, 1fr));
+  }
+}

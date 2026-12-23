@@ -1,0 +1,40 @@
+name: lendloop
+
+x-n8n: &n8n
+  image: n8nio/n8n:2.50.18
+  volumes:
+    - n8n-data:/home/node/.n8n
+    - ./n8n:/lendloop:ro
+
+services:
+  n8n-setup:
+    <<: *n8n
+    entrypoint: ["node", "/lendloop/setup.mjs"]
+    environment:
+      LENDLOOP_TO_N8N_SECRET: ${LENDLOOP_TO_N8N_SECRET:?Run npm run setup first}
+      N8N_TO_LENDLOOP_SECRET: ${N8N_TO_LENDLOOP_SECRET:?Run npm run setup first}
+
+  n8n:
+    <<: *n8n
+    restart: unless-stopped
+    depends_on:
+      n8n-setup:
+        condition: service_completed_successfully
+    # Only this computer can reach the ports.
+    ports: ["127.0.0.1:5678:5678"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      GENERIC_TIMEZONE: UTC
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # Failed runs hold a member's email address, so keep them for a week.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 168
+
+  # Catches every email instead of sending it: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+
+volumes:
+  n8n-data:

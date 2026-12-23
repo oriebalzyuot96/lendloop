@@ -1,0 +1,29 @@
+@use "../styles/mixins" as *;
+@use "../styles/tokens" as *;
+
+.card {
+  @include card;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.messages {
+  margin-top: 0.75rem;
+
+  summary {
+    padding-block: 0.25rem;
+    color: $muted;
+    cursor: pointer;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+  }
+}
